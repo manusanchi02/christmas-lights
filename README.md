@@ -61,7 +61,7 @@ The complete circuit is available in the `docs/` folder both in Fritzing format 
 - **Python**: Main project language
 - **Flask**: Web framework for the user interface
 - **gpiozero**: Library for Raspberry Pi GPIO control
-- **Bootstrap 5**: CSS framework for responsive interface
+- **HTML + CSS**: Responsive interface with no front-end framework
 - **Threading**: A single thread drives every string of lights, in parallel with the web server
 
 ## 🚀 Installation
@@ -108,15 +108,14 @@ The application will be accessible from:
 ### Web Interface
 
 The interface features:
-- A **"Controlla insieme"** switch:
-  - **on**: a single panel whose buttons set the mode of both strings, which run in step
-  - **off**: the page splits in two halves, one panel per string ("Luci 1" on GPIO 21, "Luci 2" on GPIO 12), each with its own mode
-  - switching it back on makes "Luci 2" follow the mode of "Luci 1"
-- Four buttons per panel to select the mode (Fisse, Fade, Show, Morse), with the active one highlighted
-- A small light next to each panel that mimics the current mode
+- An **Insieme / Separate** choice:
+  - **Insieme**: a single panel whose modes apply to both strings, which run in step
+  - **Separate**: the page splits in two halves, one panel per string ("Luci 1" on GPIO 21, "Luci 2" on GPIO 12), each with its own mode
+  - going back to **Insieme** makes "Luci 2" follow the mode of "Luci 1"
+- The list of modes in each panel (Fisse, Fade, Show, Morse); the active one is lit in its own color
 - Shutdown button to power off the system
 
-The switch state is kept on the Raspberry Pi, so it stays the same after a reload or from another device.
+This choice is kept on the Raspberry Pi, so it stays the same after a reload or from another device.
 
 ### iOS Shortcut for Quick Launch
 
@@ -146,14 +145,14 @@ For iOS users, you can create a Siri shortcut to start the application remotely 
 # Both strings of lights
 curl -X POST http://[RASPBERRY-PI-IP]:5000/toggle_fade
 
-# Only one string (works when "Controlla insieme" is off): target=ch1 (GPIO 21) or target=ch2 (GPIO 12)
+# Only one string (works in "Separate"): target=ch1 (GPIO 21) or target=ch2 (GPIO 12)
 curl -X POST -d target=ch2 http://[RASPBERRY-PI-IP]:5000/toggle_morse
 ```
 
-Available endpoints: `toggle_fixed`, `toggle_fade`, `toggle_show`, `toggle_morse`. To turn the "Controlla insieme" switch on or off:
+Available endpoints: `toggle_fixed`, `toggle_fade`, `toggle_show`, `toggle_morse`. To switch between "Insieme" and "Separate":
 ```bash
-curl -X POST -d linked=on http://[RASPBERRY-PI-IP]:5000/link   # on
-curl -X POST http://[RASPBERRY-PI-IP]:5000/link                # off
+curl -X POST -d linked=on http://[RASPBERRY-PI-IP]:5000/link   # Insieme
+curl -X POST http://[RASPBERRY-PI-IP]:5000/link                # Separate
 ```
 
 ## 🛠️ Advanced Configuration

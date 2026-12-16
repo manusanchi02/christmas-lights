@@ -1,181 +1,272 @@
-@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=IBM+Plex+Mono:wght@400;500&display=swap');
 
 :root {
-    --bg: #0d1418;
-    --surface: #152027;
-    --border: rgba(255, 255, 255, 0.08);
-    --text: #e8eef0;
-    --muted: #8a9aa3;
-    --accent: #f4c15d;
-    --accent-soft: rgba(244, 193, 93, 0.12);
+    --bg: #0b0b0a;
+    --ink: #efe8da;
+    --muted: #77716a;
+    --line: #262421;
+    --red: #e5483b;
+
+    /* One "bulb" color per mode */
+    --fixed: #f2b632;
+    --fade: #4a8fe7;
+    --show: #e5483b;
+    --morse: #3fae6a;
+
+    --serif: 'Fraunces', Georgia, serif;
+    --mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+}
+
+* {
+    box-sizing: border-box;
 }
 
 body {
-    font-family: 'Roboto', sans-serif !important;
-    background: radial-gradient(circle at 50% -20%, #1c2f2a 0%, var(--bg) 60%) fixed;
-    color: var(--text);
+    margin: 0;
     min-height: 100vh;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--mono);
+    -webkit-font-smoothing: antialiased;
 }
 
-.app {
-    max-width: 720px;
-    padding-top: 2rem;
-    padding-bottom: 2rem;
-}
-
-.app-title {
-    font-size: 1.6rem;
-    font-weight: 700;
-}
-
-/* Switch to control all the lights together */
-.link-toggle {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.25rem 1rem;
-    padding: 0.9rem 1rem;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-}
-
-.link-toggle .form-check-input {
-    width: 2.6em;
-    height: 1.4em;
-    margin-top: 0;
+button {
+    font: inherit;
+    color: inherit;
     cursor: pointer;
 }
 
-.link-toggle .form-check-input:checked {
-    background-color: var(--accent);
-    border-color: var(--accent);
-}
-
-.link-toggle .form-check-label {
-    font-weight: 500;
-    margin-left: 0.4rem;
-    cursor: pointer;
-}
-
-.link-hint {
-    color: var(--muted);
-    font-size: 0.85rem;
-}
-
-/* Control panel */
-.panel {
-    padding: 1rem;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-}
-
-.panel-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 1rem;
-}
-
-.panel-title {
-    font-size: 1.1rem;
-    font-weight: 700;
+form {
     margin: 0;
 }
 
-.panel-sub {
-    color: var(--muted);
-    font-size: 0.8rem;
+.app {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 40px 20px 56px;
 }
 
-/* Mode buttons */
-.mode-btn {
+/* Header */
+.top {
     display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    width: 100%;
-    padding: 0.85rem 1rem;
-    font-size: 1rem;
-    font-weight: 500;
-    color: var(--text);
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
 }
 
-.mode-btn:hover {
-    background: rgba(255, 255, 255, 0.07);
+.eyebrow {
+    margin: 0 0 14px;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
 }
 
-.mode-btn .bi {
-    font-size: 1.1rem;
+h1 {
+    margin: 0;
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: clamp(44px, 11vw, 72px);
+    line-height: 0.92;
+    letter-spacing: -0.02em;
 }
 
-.mode-btn.active {
-    color: var(--accent);
-    background: var(--accent-soft);
-    border-color: var(--accent);
+h1 em {
+    font-weight: 400;
+    color: var(--fixed);
 }
 
-/* Small light that mimics the current mode */
-.led {
+.off {
     flex-shrink: 0;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 12px var(--accent);
+    padding: 9px 14px;
+    background: transparent;
+    color: var(--red);
+    border: 1px solid var(--red);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
 }
 
-.led-fade {
-    animation: led-fade 4.6s ease-in-out infinite;
+.off:hover {
+    background: var(--red);
+    color: var(--bg);
 }
 
-.led-show {
-    animation: led-blink 0.4s steps(1) infinite;
+/* Insieme / Separate */
+.switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin: 36px 0 40px;
+    border: 1px solid var(--line);
 }
 
-.led-morse {
-    animation: led-morse 2.4s steps(1) infinite;
+.switch button {
+    padding: 13px 10px;
+    background: transparent;
+    border: 0;
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
 }
 
-@keyframes led-fade {
-    0%, 100% { opacity: 0.1; }
-    50% { opacity: 1; }
+.switch button + button {
+    border-left: 1px solid var(--line);
 }
 
-@keyframes led-blink {
-    0% { opacity: 1; }
-    50% { opacity: 0.1; }
+.switch button:hover {
+    color: var(--ink);
 }
 
-@keyframes led-morse {
-    0% { opacity: 1; }
-    10% { opacity: 0.1; }
-    20% { opacity: 1; }
-    45% { opacity: 0.1; }
-    55% { opacity: 1; }
-    65% { opacity: 0.1; }
+.switch button.on {
+    background: var(--ink);
+    color: var(--bg);
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .led {
-        animation: none;
+/* Panels */
+.panel-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.modes {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.mode {
+    --c: var(--ink);
+    display: grid;
+    grid-template-columns: 2.75rem 1fr auto;
+    align-items: baseline;
+    width: 100%;
+    padding: 18px 12px;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+}
+
+.mode-fixed { --c: var(--fixed); }
+.mode-fade { --c: var(--fade); }
+.mode-show { --c: var(--show); }
+.mode-morse { --c: var(--morse); }
+
+.mode-num {
+    color: var(--c);
+    font-size: 12px;
+}
+
+.mode-name {
+    font-family: var(--serif);
+    font-size: 34px;
+    line-height: 1;
+}
+
+.mode-desc {
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.mode:hover {
+    background: #141311;
+}
+
+.mode:hover .mode-name {
+    font-style: italic;
+}
+
+.mode:focus-visible,
+.switch button:focus-visible,
+.off:focus-visible {
+    outline: 2px solid var(--c, var(--ink));
+    outline-offset: -2px;
+}
+
+/* The active mode lights up in its own color */
+.mode.active {
+    background: var(--c);
+    color: var(--bg);
+}
+
+.mode.active .mode-num,
+.mode.active .mode-desc {
+    color: rgba(11, 11, 10, 0.7);
+}
+
+/* Separate: the page splits in two halves */
+.split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+}
+
+.split .panel:first-child {
+    padding-right: 16px;
+}
+
+.split .panel + .panel {
+    padding-left: 16px;
+    border-left: 1px solid var(--line);
+}
+
+.split .mode {
+    grid-template-columns: 2rem 1fr;
+    padding: 16px 10px;
+}
+
+.split .mode-name {
+    font-size: 26px;
+}
+
+.split .mode-desc {
+    grid-column: 2;
+    margin-top: 6px;
+}
+
+@media (max-width: 520px) {
+    .app {
+        padding: 28px 16px 40px;
     }
-}
 
-/* On narrow phones the two halves need tighter spacing */
-@media (max-width: 420px) {
-    .panel {
-        padding: 0.75rem;
+    .mode-name {
+        font-size: 28px;
     }
 
-    .mode-btn {
-        gap: 0.5rem;
-        padding: 0.75rem;
-        font-size: 0.95rem;
+    .split .panel:first-child {
+        padding-right: 10px;
+    }
+
+    .split .panel + .panel {
+        padding-left: 10px;
+    }
+
+    .split .panel-head {
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .split .mode {
+        grid-template-columns: 1.6rem 1fr;
+        padding: 14px 6px;
+    }
+
+    .split .mode-name {
+        font-size: 22px;
+    }
+
+    .split .mode-desc {
+        display: none;
     }
 }

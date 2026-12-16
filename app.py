@@ -14,12 +14,12 @@ class Mode(Enum):
     MORSE = 3
 
 
-# Modes as shown in the web page: route name, label and Bootstrap icon
+# Modes as shown in the web page: route name, label and short description
 MODES = [
-    {'key': 'fixed', 'mode': Mode.FIXED, 'label': 'Fisse', 'icon': 'bi-lightbulb-fill'},
-    {'key': 'fade', 'mode': Mode.FADE, 'label': 'Fade', 'icon': 'bi-moon-stars-fill'},
-    {'key': 'show', 'mode': Mode.SHOW, 'label': 'Show', 'icon': 'bi-stars'},
-    {'key': 'morse', 'mode': Mode.MORSE, 'label': 'Morse', 'icon': 'bi-broadcast'},
+    {'key': 'fixed', 'mode': Mode.FIXED, 'label': 'Fisse', 'desc': 'sempre accese'},
+    {'key': 'fade', 'mode': Mode.FADE, 'label': 'Fade', 'desc': 'si accendono piano'},
+    {'key': 'show', 'mode': Mode.SHOW, 'label': 'Show', 'desc': 'lampi e sfumature'},
+    {'key': 'morse', 'mode': Mode.MORSE, 'label': 'Morse', 'desc': 'messaggio in codice'},
 ]
 MODES_BY_KEY = {m['key']: m['mode'] for m in MODES}
 
