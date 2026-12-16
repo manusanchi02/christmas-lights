@@ -18,7 +18,33 @@ mode = Mode.FIXED
 # Led config
 GPIO.setmode(GPIO.BCM)
 ledPin = 21
-pwm_led = PWMLED(ledPin, active_high=True, initial_value=0, frequency=50)
+ledPin2 = 12
+
+
+class LedGroup:
+    """Drive multiple PWMLEDs as one: every value set is mirrored on all of them."""
+
+    def __init__(self, *leds):
+        self.leds = leds
+
+    @property
+    def value(self):
+        return self.leds[0].value
+
+    @value.setter
+    def value(self, val):
+        for led in self.leds:
+            led.value = val
+
+    def close(self):
+        for led in self.leds:
+            led.close()
+
+
+pwm_led = LedGroup(
+    PWMLED(ledPin, active_high=True, initial_value=0, frequency=50),
+    PWMLED(ledPin2, active_high=True, initial_value=0, frequency=50),
+)
 
 morse_dict = {
     'A': '.-', 'B': '-...', 'C': '-.-.', 'D': '-..', 'E': '.', 'F': '..-.',
