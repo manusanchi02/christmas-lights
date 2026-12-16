@@ -1,31 +1,181 @@
 @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap');
 
+:root {
+    --bg: #0d1418;
+    --surface: #152027;
+    --border: rgba(255, 255, 255, 0.08);
+    --text: #e8eef0;
+    --muted: #8a9aa3;
+    --accent: #f4c15d;
+    --accent-soft: rgba(244, 193, 93, 0.12);
+}
+
 body {
     font-family: 'Roboto', sans-serif !important;
-    text-align: center;
-    margin: 50px;
+    background: radial-gradient(circle at 50% -20%, #1c2f2a 0%, var(--bg) 60%) fixed;
+    color: var(--text);
+    min-height: 100vh;
 }
 
-h1 {
-    color: #333;
+.app {
+    max-width: 720px;
+    padding-top: 2rem;
+    padding-bottom: 2rem;
 }
 
-.button-container {
-    margin-top: 20px;
+.app-title {
+    font-size: 1.6rem;
+    font-weight: 700;
 }
 
-button {
-    background-color: #4CAF50;
-    color: white;
-    padding: 15px 32px;
-    text-align: center;
-    font-size: 16px;
-    margin: 10px;
-    border: none;
-    border-radius: 5px;
+/* Switch to control all the lights together */
+.link-toggle {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    padding: 0.9rem 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+}
+
+.link-toggle .form-check-input {
+    width: 2.6em;
+    height: 1.4em;
+    margin-top: 0;
     cursor: pointer;
 }
 
-button:hover {
-    background-color: #45a049;
+.link-toggle .form-check-input:checked {
+    background-color: var(--accent);
+    border-color: var(--accent);
+}
+
+.link-toggle .form-check-label {
+    font-weight: 500;
+    margin-left: 0.4rem;
+    cursor: pointer;
+}
+
+.link-hint {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+/* Control panel */
+.panel {
+    padding: 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+}
+
+.panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.panel-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    margin: 0;
+}
+
+.panel-sub {
+    color: var(--muted);
+    font-size: 0.8rem;
+}
+
+/* Mode buttons */
+.mode-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.85rem 1rem;
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.mode-btn:hover {
+    background: rgba(255, 255, 255, 0.07);
+}
+
+.mode-btn .bi {
+    font-size: 1.1rem;
+}
+
+.mode-btn.active {
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-color: var(--accent);
+}
+
+/* Small light that mimics the current mode */
+.led {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent);
+}
+
+.led-fade {
+    animation: led-fade 4.6s ease-in-out infinite;
+}
+
+.led-show {
+    animation: led-blink 0.4s steps(1) infinite;
+}
+
+.led-morse {
+    animation: led-morse 2.4s steps(1) infinite;
+}
+
+@keyframes led-fade {
+    0%, 100% { opacity: 0.1; }
+    50% { opacity: 1; }
+}
+
+@keyframes led-blink {
+    0% { opacity: 1; }
+    50% { opacity: 0.1; }
+}
+
+@keyframes led-morse {
+    0% { opacity: 1; }
+    10% { opacity: 0.1; }
+    20% { opacity: 1; }
+    45% { opacity: 0.1; }
+    55% { opacity: 1; }
+    65% { opacity: 0.1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .led {
+        animation: none;
+    }
+}
+
+/* On narrow phones the two halves need tighter spacing */
+@media (max-width: 420px) {
+    .panel {
+        padding: 0.75rem;
+    }
+
+    .mode-btn {
+        gap: 0.5rem;
+        padding: 0.75rem;
+        font-size: 0.95rem;
+    }
 }

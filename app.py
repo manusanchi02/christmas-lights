@@ -1,7 +1,6 @@
-from flask import Flask, render_template, request, redirect, url_for
+from flask import Flask, render_template, request, redirect, url_for, abort
 from gpiozero import PWMLED
 import RPi.GPIO as GPIO
-from time import sleep
 import threading
 from enum import Enum
 
@@ -13,38 +12,14 @@ class Mode(Enum):
     MORSE = 3
 
 
-mode = Mode.FIXED
-
-# Led config
-GPIO.setmode(GPIO.BCM)
-ledPin = 21
-ledPin2 = 12
-
-
-class LedGroup:
-    """Drive multiple PWMLEDs as one: every value set is mirrored on all of them."""
-
-    def __init__(self, *leds):
-        self.leds = leds
-
-    @property
-    def value(self):
-        return self.leds[0].value
-
-    @value.setter
-    def value(self, val):
-        for led in self.leds:
-            led.value = val
-
-    def close(self):
-        for led in self.leds:
-            led.close()
-
-
-pwm_led = LedGroup(
-    PWMLED(ledPin, active_high=True, initial_value=0, frequency=50),
-    PWMLED(ledPin2, active_high=True, initial_value=0, frequency=50),
-)
+# Modes as shown in the web page: route name, label and Bootstrap icon
+MODES = [
+    {'key': 'fixed', 'mode': Mode.FIXED, 'label': 'Fisse', 'icon': 'bi-lightbulb-fill'},
+    {'key': 'fade', 'mode': Mode.FADE, 'label': 'Fade', 'icon': 'bi-moon-stars-fill'},
+    {'key': 'show', 'mode': Mode.SHOW, 'label': 'Show', 'icon': 'bi-stars'},
+    {'key': 'morse', 'mode': Mode.MORSE, 'label': 'Morse', 'icon': 'bi-broadcast'},
+]
+MODES_BY_KEY = {m['key']: m['mode'] for m in MODES}
 
 morse_dict = {
     'A': '.-', 'B': '-...', 'C': '-.-.', 'D': '-..', 'E': '.', 'F': '..-.',
@@ -53,6 +28,109 @@ morse_dict = {
                     'S': '...', 'T': '-', 'U': '..-', 'V': '...-', 'W': '.--', 'X': '-..-',
                     'Y': '-.--', 'Z': '--..', ' ': '/'
 }
+morse_code = "MERRY CHRISTMAS"
+
+
+class ModeChanged(Exception):
+    """Raised inside an effect to stop it as soon as the channel's mode changes."""
+
+
+class LedChannel:
+    """One string of lights on its own GPIO pin, with its own mode and its own thread."""
+
+    def __init__(self, pin, name):
+        self.pin = pin
+        self.name = name
+        self.mode = Mode.FIXED
+        self.led = PWMLED(pin, active_high=True, initial_value=0, frequency=50)
+        self._mode_changed = threading.Event()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+
+    def start(self):
+        self._thread.start()
+
+    def set_mode(self, mode):
+        # The running effect is interrupted and the new one starts from the beginning,
+        # so channels switched together also stay in step with each other.
+        self.mode = mode
+        self._mode_changed.set()
+
+    def close(self):
+        self.led.close()
+
+    def _sleep(self, seconds=None):
+        """Wait, but stop the current effect right away if the mode changes."""
+        if self._mode_changed.wait(seconds):
+            raise ModeChanged
+
+    def _run(self):
+        effects = {
+            Mode.FIXED: self._fixed,
+            Mode.FADE: self._fade,
+            Mode.SHOW: self._show,
+            Mode.MORSE: self._morse,
+        }
+        while True:
+            self._mode_changed.clear()
+            try:
+                effects[self.mode]()
+            except ModeChanged:
+                pass
+
+    def _fixed(self):
+        self.led.value = 1
+        self._sleep()  # stay on until the mode changes
+
+    def _fade(self):
+        for val in range(1, 11):
+            self.led.value = val * 0.1
+            self._sleep(0.3)
+        self._sleep(1)
+        for val in range(0, 10):
+            self.led.value = 1 - (val * 0.1)
+            self._sleep(0.3)
+        self._sleep(1)
+
+    def _show(self):
+        self.led.value = 1
+        self._sleep(0.8)
+        self.led.value = 0
+        self._sleep(0.8)
+        for _ in range(0, 10):
+            self.led.value = 1
+            self._sleep(0.2)
+            self.led.value = 0
+            self._sleep(0.2)
+        self._fade()
+
+    def _morse(self):
+        for char in morse_code:
+            if char in morse_dict:
+                for symbol in morse_dict[char]:
+                    if symbol == '.':
+                        self.led.value = 1
+                        self._sleep(0.2)
+                    elif symbol == '-':
+                        self.led.value = 1
+                        self._sleep(0.6)
+                    elif symbol == '/':
+                        self._sleep(1.4)  # Space between words
+                    self.led.value = 0
+                    self._sleep(0.2)
+                self._sleep(0.6)  # Space between letters
+
+
+# Led config
+GPIO.setmode(GPIO.BCM)
+ledPin = 21
+ledPin2 = 12
+channels = {
+    'ch1': LedChannel(ledPin, 'Luci 1'),
+    'ch2': LedChannel(ledPin2, 'Luci 2'),
+}
+
+# True: every command goes to all the channels together
+linked = True
 
 app = Flask(__name__)
 
@@ -72,94 +150,46 @@ def shutdown():
 
 @app.route('/')
 def index():
-    global mode
-    return render_template('index.html', mode=mode)
+    return render_template('index.html', channels=channels, linked=linked, modes=MODES)
 
 
-@app.route('/toggle_fade', methods=['POST'])
-def toggle_fade():
-    global mode
-    mode = Mode.FADE
-    return redirect(url_for('index', mode=mode))
+@app.route('/link', methods=['POST'])
+def link():
+    global linked
+    linked = request.form.get('linked') == 'on'
+    if linked:
+        # Back to joint control: every channel follows the first one, in step
+        mode = channels['ch1'].mode
+        for channel in channels.values():
+            channel.set_mode(mode)
+    return redirect(url_for('index'))
 
 
-@app.route('/toggle_fixed', methods=['POST'])
-def toggle_fixed():
-    global mode
-    mode = Mode.FIXED
-    return redirect(url_for('index', mode=mode))
+@app.route('/toggle_<key>', methods=['POST'])
+def toggle(key):
+    mode = MODES_BY_KEY.get(key)
+    if mode is None:
+        abort(404)
+    # Without a target (e.g. curl -X POST .../toggle_fade) all channels change
+    target = request.form.get('target', 'all')
+    if linked or target == 'all':
+        targets = channels.values()
+    elif target in channels:
+        targets = [channels[target]]
+    else:
+        abort(400)
+    for channel in targets:
+        channel.set_mode(mode)
+    return redirect(url_for('index'))
 
 
-@app.route('/toggle_show', methods=['POST'])
-def toggle_show():
-    global mode
-    mode = Mode.SHOW
-    return redirect(url_for('index', mode=mode))
-
-
-@app.route('/toggle_morse', methods=['POST'])
-def toggle_morse():
-    global mode
-    mode = Mode.MORSE
-    return redirect(url_for('index', mode=mode))
-
-
-def control_led():
-    global mode
-    try:
-        while True:
-            if mode == Mode.FIXED:
-                pwm_led.value = 1
-            elif mode == Mode.FADE:
-                for val in range(1, 11):
-                    pwm_led.value = val * 0.1
-                    sleep(0.3)
-                sleep(1)
-                for val in range(0, 10):
-                    pwm_led.value = 1 - (val * 0.1)
-                    sleep(0.3)
-                sleep(1)
-            elif mode == Mode.SHOW:
-                pwm_led.value = 1
-                sleep(0.8)
-                pwm_led.value = 0
-                sleep(0.8)
-                for i in range(0, 10):
-                    pwm_led.value = 1
-                    sleep(0.2)
-                    pwm_led.value = 0
-                    sleep(0.2)
-                for val in range(1, 11):
-                    pwm_led.value = val * 0.1
-                    sleep(0.3)
-                sleep(1)
-                for val in range(0, 10):
-                    pwm_led.value = 1 - (val * 0.1)
-                    sleep(0.3)
-                sleep(1)
-            elif mode == Mode.MORSE:
-                morse_code = "MERRY CHRISTMAS"
-                for char in morse_code:
-                    if char in morse_dict:
-                        for symbol in morse_dict[char]:
-                            if symbol == '.':
-                                pwm_led.value = 1
-                                sleep(0.2)
-                            elif symbol == '-':
-                                pwm_led.value = 1
-                                sleep(0.6)
-                            elif symbol == '/':
-                                sleep(1.4)  # Space between words
-                            pwm_led.value = 0
-                            sleep(0.2)
-                        sleep(0.6)  # Space between letters
-    except KeyboardInterrupt:
-        pwm_led.close()
-
-
-# Separate thread to control the LED
-led_thread = threading.Thread(target=control_led, daemon=True)
-led_thread.start()
+# One thread per channel controls its lights
+for channel in channels.values():
+    channel.start()
 
 if __name__ == "__main__":
-    app.run(host='0.0.0.0', port=5000, debug=False)
+    try:
+        app.run(host='0.0.0.0', port=5000, debug=False)
+    finally:
+        for channel in channels.values():
+            channel.close()

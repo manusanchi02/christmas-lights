@@ -6,14 +6,15 @@ A Raspberry Pi project to control Christmas lights via a web interface with mult
 
 ## 📋 Description
 
-This project allows you to control Christmas lights through a Raspberry Pi using a simple web interface. The application offers different lighting modes that can be selected from any device connected to the same network as the Raspberry Pi.
+This project allows you to control Christmas lights through a Raspberry Pi using a simple web interface. It drives two independent strings of lights (on GPIO 21 and GPIO 12), and offers different lighting modes that can be selected from any device connected to the same network as the Raspberry Pi.
 
 ### Main Features
 
 - **Web Control**: Responsive web interface accessible from smartphones, tablets, or computers
+- **Two Light Strings**: Control both strings together, or each one separately with its own mode
 - **Multiple Modes**: Various lighting modes to create festive atmospheres
 - **PWM Control**: Precise brightness control through PWM modulation
-- **Multi-threading**: Parallel management of web server and LED control
+- **Multi-threading**: The web server and each string of lights run in parallel; a mode change takes effect immediately
 - **Remote Shutdown**: Ability to shut down the system from the web interface
 
 ## 🎨 Available Modes
@@ -50,7 +51,8 @@ Lights transmit the message "MERRY CHRISTMAS" in Morse code, using:
 The complete circuit is available in the `docs/` folder both in Fritzing format (`.fzz`) and as a PNG image. 
 
 **Important Notes:**
-- The circuit uses **GPIO 21** because it supports hardware PWM. Changing to a different pin may result in poor performance or loss of PWM functionality.
+- The scheme shows the first string of lights on **GPIO 21**. The second string is wired the same way on **GPIO 12**.
+- Both pins are driven with PWM through gpiozero. GPIO 12 is also one of the Raspberry Pi hardware PWM pins (12, 13, 18, 19).
 - The **resistor value** shown in the schematic is arbitrary and must be calculated based on the actual lights you connect.
 - The **red LED** in the diagram is just a placeholder. In the actual implementation, this should be replaced with your real Christmas lights (connected through an appropriate driver/transistor).
 
@@ -60,7 +62,7 @@ The complete circuit is available in the `docs/` folder both in Fritzing format 
 - **Flask**: Web framework for the user interface
 - **gpiozero**: Library for Raspberry Pi GPIO control
 - **Bootstrap 5**: CSS framework for responsive interface
-- **Threading**: For parallel management of web server and LED control
+- **Threading**: One thread per string of lights, in parallel with the web server
 
 ## 🚀 Installation
 
@@ -89,7 +91,7 @@ git clone https://github.com/manusanchi02/christmas-lights.git
 cd christmas-lights
 ```
 
-2. Make sure your lights are correctly connected to GPIO 21 through an appropriate driver circuit
+2. Make sure your lights are correctly connected to GPIO 21 and GPIO 12 through an appropriate driver circuit
 
 ## 📱 Usage
 
@@ -106,9 +108,15 @@ The application will be accessible from:
 ### Web Interface
 
 The interface features:
-- Current light status indicator
-- Three buttons to select modes (Fade, Fixed, Show)
+- A **"Controlla insieme"** switch:
+  - **on**: a single panel whose buttons set the mode of both strings, which run in step
+  - **off**: the page splits in two halves, one panel per string ("Luci 1" on GPIO 21, "Luci 2" on GPIO 12), each with its own mode
+  - switching it back on makes "Luci 2" follow the mode of "Luci 1"
+- Four buttons per panel to select the mode (Fisse, Fade, Show, Morse), with the active one highlighted
+- A small light next to each panel that mimics the current mode
 - Shutdown button to power off the system
+
+The switch state is kept on the Raspberry Pi, so it stays the same after a reload or from another device.
 
 ### iOS Shortcut for Quick Launch
 
@@ -135,25 +143,38 @@ For iOS users, you can create a Siri shortcut to start the application remotely 
 
 **Tip**: You can create separate shortcuts for different modes by using curl commands to directly trigger specific endpoints:
 ```bash
+# Both strings of lights
 curl -X POST http://[RASPBERRY-PI-IP]:5000/toggle_fade
+
+# Only one string (works when "Controlla insieme" is off): target=ch1 (GPIO 21) or target=ch2 (GPIO 12)
+curl -X POST -d target=ch2 http://[RASPBERRY-PI-IP]:5000/toggle_morse
+```
+
+Available endpoints: `toggle_fixed`, `toggle_fade`, `toggle_show`, `toggle_morse`. To turn the "Controlla insieme" switch on or off:
+```bash
+curl -X POST -d linked=on http://[RASPBERRY-PI-IP]:5000/link   # on
+curl -X POST http://[RASPBERRY-PI-IP]:5000/link                # off
 ```
 
 ## 🛠️ Advanced Configuration
 
-### Changing GPIO Pin
+### Changing GPIO Pins
 
-In the `app.py` file, modify the variable:
+In the `app.py` file, modify the variables:
 ```python
-ledPin = 21  # Change to desired pin
+ledPin = 21   # First string of lights ("Luci 1")
+ledPin2 = 12  # Second string of lights ("Luci 2")
 ```
 
-**⚠️ Warning**: GPIO 21 is used because it supports hardware PWM. Changing to a non-PWM pin may result in flickering or poor performance. Raspberry Pi hardware PWM pins are: GPIO 12, 13, 18, and 19. See [GPIO scheme](https://pinout.xyz/#)
+The strings themselves are listed in the `channels` dictionary right below, where you can also rename them or add more.
+
+**⚠️ Warning**: Raspberry Pi hardware PWM pins are GPIO 12, 13, 18, and 19. Other pins may give flickering or poor performance. See [GPIO scheme](https://pinout.xyz/#)
 
 ### Customizing Effects
 
-All lighting effects are defined in the `control_led()` function in `app.py`. You can modify:
-- Transition speeds (`sleep()` parameters)
-- Maximum/minimum intensity (`pwm_led.value`)
+Each lighting effect is a method of the `LedChannel` class in `app.py` (`_fixed`, `_fade`, `_show`, `_morse`). You can modify:
+- Transition speeds (`self._sleep()` parameters: use `self._sleep()` rather than `sleep()`, so the effect stops as soon as the mode changes)
+- Maximum/minimum intensity (`self.led.value`)
 - On/off sequences
 
 ### Custom Morse Message
