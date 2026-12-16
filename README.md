@@ -14,7 +14,7 @@ This project allows you to control Christmas lights through a Raspberry Pi using
 - **Two Light Strings**: Control both strings together, or each one separately with its own mode
 - **Multiple Modes**: Various lighting modes to create festive atmospheres
 - **PWM Control**: Precise brightness control through PWM modulation
-- **Multi-threading**: The web server and each string of lights run in parallel; a mode change takes effect immediately
+- **Multi-threading**: The web server and the lights run in parallel; a mode change takes effect immediately
 - **Remote Shutdown**: Ability to shut down the system from the web interface
 
 ## 🎨 Available Modes
@@ -62,7 +62,7 @@ The complete circuit is available in the `docs/` folder both in Fritzing format 
 - **Flask**: Web framework for the user interface
 - **gpiozero**: Library for Raspberry Pi GPIO control
 - **Bootstrap 5**: CSS framework for responsive interface
-- **Threading**: One thread per string of lights, in parallel with the web server
+- **Threading**: A single thread drives every string of lights, in parallel with the web server
 
 ## 🚀 Installation
 
@@ -173,7 +173,7 @@ The strings themselves are listed in the `channels` dictionary right below, wher
 ### Customizing Effects
 
 Each lighting effect is a method of the `LedChannel` class in `app.py` (`_fixed`, `_fade`, `_show`, `_morse`). You can modify:
-- Transition speeds (`self._sleep()` parameters: use `self._sleep()` rather than `sleep()`, so the effect stops as soon as the mode changes)
+- Transition speeds: each effect `yield`s how many seconds to wait before its next step (never call `sleep()` there: it would stop every string of lights)
 - Maximum/minimum intensity (`self.led.value`)
 - On/off sequences
 

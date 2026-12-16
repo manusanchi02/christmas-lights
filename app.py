@@ -2,6 +2,8 @@ from flask import Flask, render_template, request, redirect, url_for, abort
 from gpiozero import PWMLED
 import RPi.GPIO as GPIO
 import threading
+import math
+from time import monotonic
 from enum import Enum
 
 
@@ -31,77 +33,85 @@ morse_dict = {
 morse_code = "MERRY CHRISTMAS"
 
 
-class ModeChanged(Exception):
-    """Raised inside an effect to stop it as soon as the channel's mode changes."""
+# Set whenever a mode changes, to wake up the thread that drives the lights
+mode_changed = threading.Event()
 
 
 class LedChannel:
-    """One string of lights on its own GPIO pin, with its own mode and its own thread."""
+    """One string of lights on its own GPIO pin, with its own mode.
+
+    Each effect is a generator: it sets the light and yields how many seconds
+    to wait before its next step. A single thread (control_leds) runs the
+    effects of every channel, so the GPIO pins are never driven from two
+    threads at once.
+    """
 
     def __init__(self, pin, name):
         self.pin = pin
         self.name = name
         self.mode = Mode.FIXED
         self.led = PWMLED(pin, active_high=True, initial_value=0, frequency=50)
-        self._mode_changed = threading.Event()
-        self._thread = threading.Thread(target=self._run, daemon=True)
-
-    def start(self):
-        self._thread.start()
+        self._restart = True
+        self._effect = None
+        self._next_step = 0.0
 
     def set_mode(self, mode):
-        # The running effect is interrupted and the new one starts from the beginning,
+        # The running effect stops and the new one starts from the beginning,
         # so channels switched together also stay in step with each other.
         self.mode = mode
-        self._mode_changed.set()
+        self._restart = True
+        mode_changed.set()
 
     def close(self):
         self.led.close()
 
-    def _sleep(self, seconds=None):
-        """Wait, but stop the current effect right away if the mode changes."""
-        if self._mode_changed.wait(seconds):
-            raise ModeChanged
+    def step(self, now):
+        """Run the effect up to `now` and return the time of its next step."""
+        if self._restart:
+            self._restart = False
+            self._effect = self._new_effect()
+            self._next_step = now
+        while self._next_step <= now:
+            try:
+                self._next_step += next(self._effect)
+            except StopIteration:
+                self._effect = self._new_effect()  # the effect loops forever
+        return self._next_step
 
-    def _run(self):
+    def _new_effect(self):
         effects = {
             Mode.FIXED: self._fixed,
             Mode.FADE: self._fade,
             Mode.SHOW: self._show,
             Mode.MORSE: self._morse,
         }
-        while True:
-            self._mode_changed.clear()
-            try:
-                effects[self.mode]()
-            except ModeChanged:
-                pass
+        return effects[self.mode]()
 
     def _fixed(self):
         self.led.value = 1
-        self._sleep()  # stay on until the mode changes
+        yield math.inf  # stay on until the mode changes
 
     def _fade(self):
         for val in range(1, 11):
             self.led.value = val * 0.1
-            self._sleep(0.3)
-        self._sleep(1)
+            yield 0.3
+        yield 1
         for val in range(0, 10):
             self.led.value = 1 - (val * 0.1)
-            self._sleep(0.3)
-        self._sleep(1)
+            yield 0.3
+        yield 1
 
     def _show(self):
         self.led.value = 1
-        self._sleep(0.8)
+        yield 0.8
         self.led.value = 0
-        self._sleep(0.8)
+        yield 0.8
         for _ in range(0, 10):
             self.led.value = 1
-            self._sleep(0.2)
+            yield 0.2
             self.led.value = 0
-            self._sleep(0.2)
-        self._fade()
+            yield 0.2
+        yield from self._fade()
 
     def _morse(self):
         for char in morse_code:
@@ -109,15 +119,26 @@ class LedChannel:
                 for symbol in morse_dict[char]:
                     if symbol == '.':
                         self.led.value = 1
-                        self._sleep(0.2)
+                        yield 0.2
                     elif symbol == '-':
                         self.led.value = 1
-                        self._sleep(0.6)
+                        yield 0.6
                     elif symbol == '/':
-                        self._sleep(1.4)  # Space between words
+                        yield 1.4  # Space between words
                     self.led.value = 0
-                    self._sleep(0.2)
-                self._sleep(0.6)  # Space between letters
+                    yield 0.2
+                yield 0.6  # Space between letters
+
+
+def control_leds():
+    """The only thread that touches the GPIO pins: runs every channel's effect."""
+    while True:
+        mode_changed.clear()
+        next_step = min(channel.step(monotonic()) for channel in channels.values())
+        if next_step == math.inf:
+            mode_changed.wait()
+        else:
+            mode_changed.wait(max(0, next_step - monotonic()))
 
 
 # Led config
@@ -183,9 +204,9 @@ def toggle(key):
     return redirect(url_for('index'))
 
 
-# One thread per channel controls its lights
-for channel in channels.values():
-    channel.start()
+# Separate thread to control the lights
+led_thread = threading.Thread(target=control_leds, daemon=True)
+led_thread.start()
 
 if __name__ == "__main__":
     try:
